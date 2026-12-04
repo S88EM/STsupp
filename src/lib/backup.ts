@@ -6,6 +6,7 @@ import { getMailConfig, saveMailConfig } from "@/lib/email";
 import { getTelegramConfig, saveTelegramConfig } from "@/lib/telegram";
 import { getTaskDictionaries, saveTaskDictionaries } from "@/lib/dictionaries";
 import { logAuditEvent, AUDIT_ACTIONS } from "@/lib/audit";
+import { getUploadsDir } from "@/lib/uploads";
 
 export interface BackupActor {
   userId?: string | null;
@@ -82,11 +83,7 @@ export interface BackupValidationResult {
   package?: SystemBackupPackage;
 }
 
-export function getUploadsDir(): string {
-  if (process.env.UPLOAD_DIR) return process.env.UPLOAD_DIR;
-  if (fs.existsSync("/data/uploads")) return "/data/uploads";
-  return path.join(process.cwd(), "public", "uploads");
-}
+export { getUploadsDir };
 
 /**
  * Creates a complete system backup package:

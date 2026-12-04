@@ -215,5 +215,5 @@ export { formatFileSize, getUserInitials } from "@/lib/utils";
 
 export function isImageFile(url: string, mime?: string): boolean {
   if (mime?.startsWith("image/")) return true;
-  return /\.(png|jpe?g|gif|webp|svg)$/i.test(url);
+  return /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(url);
 }

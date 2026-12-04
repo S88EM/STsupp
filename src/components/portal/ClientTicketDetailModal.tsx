@@ -242,7 +242,11 @@ export const ClientTicketDetailModal: React.FC<ClientTicketDetailModalProps> = (
       });
 
       if (!res.ok) {
-        throw new Error(locale === "en" ? "Failed to upload file" : "Не вдалося завантажити файл");
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(
+          errData.error ||
+            (locale === "en" ? "Failed to upload file" : "Не вдалося завантажити файл")
+        );
       }
 
       await loadTask();

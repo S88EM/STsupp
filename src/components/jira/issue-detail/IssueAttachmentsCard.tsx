@@ -63,6 +63,7 @@ export function IssueAttachmentsCard({
           onChange={(e) => {
             if (e.target.files && e.target.files[0]) {
               onUploadFile(e.target.files[0]);
+              e.target.value = "";
             }
           }}
         />
@@ -84,7 +85,9 @@ export function IssueAttachmentsCard({
       {attachments && attachments.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
           {attachments.map((att) => {
-            const isImage = att.mimeType?.startsWith("image/");
+            const isImage =
+              att.mimeType?.startsWith("image/") ||
+              /\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(att.fileUrl);
             const isVideo = att.mimeType?.startsWith("video/");
 
             return (

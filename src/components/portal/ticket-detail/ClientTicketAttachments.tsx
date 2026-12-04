@@ -47,8 +47,11 @@ export const ClientTicketAttachments: React.FC<ClientTicketAttachmentsProps> = (
           multiple
           className="hidden"
           onChange={(e) => {
-            if (e.target.files && e.target.files[0]) {
-              onUploadFile(e.target.files[0]);
+            if (e.target.files && e.target.files.length > 0) {
+              for (const f of Array.from(e.target.files)) {
+                onUploadFile(f);
+              }
+              e.target.value = "";
             }
           }}
         />

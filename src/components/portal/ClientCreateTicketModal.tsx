@@ -161,24 +161,45 @@ export const ClientCreateTicketModal: React.FC<ClientCreateTicketModalProps> = (
       const createdTask = await res.json();
 
       // 2. Upload any attachments queued
+      const failedUploads: string[] = [];
       if (files.length > 0 && createdTask?.id) {
         for (const item of files) {
           try {
             const formData = new FormData();
             formData.append("file", item.file);
 
-            await fetch(`/api/projects/${projectId}/tasks/${createdTask.id}/attachments`, {
-              method: "POST",
-              body: formData,
-            });
-          } catch (uploadErr) {
+            const uploadRes = await fetch(
+              `/api/projects/${projectId}/tasks/${createdTask.id}/attachments`,
+              {
+                method: "POST",
+                body: formData,
+              }
+            );
+            if (!uploadRes.ok) {
+              const errData = await uploadRes.json().catch(() => ({}));
+              failedUploads.push(
+                `${item.file.name}: ${errData.error || uploadRes.statusText || "Помилка завантаження"}`
+              );
+            }
+          } catch (uploadErr: any) {
             console.error("Failed to upload attachment:", uploadErr);
+            failedUploads.push(
+              `${item.file.name}: ${uploadErr?.message || "Помилка мережі"}`
+            );
           }
         }
       }
 
       onTicketCreated(createdTask);
       onClose();
+
+      if (failedUploads.length > 0) {
+        alert(
+          locale === "en"
+            ? `Ticket created, but some attachments failed to upload:\n${failedUploads.join("\n")}`
+            : `Звернення створено, але не всі файли вдалося завантажити:\n${failedUploads.join("\n")}`
+        );
+      }
     } catch (err: any) {
       console.error("Ticket submission error:", err);
       setError(err.message || dict.portal.errSubmitFailed);

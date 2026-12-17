@@ -13,6 +13,8 @@ import {
   getExtensionForUpload,
   resolveUploadFilePath,
 } from "@/lib/uploads";
+import { logAuditEvent, AUDIT_ACTIONS } from "@/lib/audit";
+import { canDeleteAttachment } from "@/lib/utils";
 
 export async function GET(
   req: Request,
@@ -62,7 +64,7 @@ export async function POST(
 
     const task = await prisma.task.findUnique({
       where: { id: taskId },
-      select: { id: true, projectId: true },
+      select: { id: true, projectId: true, code: true },
     });
     if (!task) {
       return NextResponse.json({ error: "Задачу не знайдено" }, { status: 404 });
@@ -123,10 +125,30 @@ export async function POST(
     const attachment = await prisma.attachment.create({
       data: {
         taskId,
+        uploaderId: currentUser.userId,
         fileName: file.name || uniqueFileName,
         fileUrl,
         fileSize: file.size,
         mimeType: file.type || "application/octet-stream",
+      },
+    });
+
+    await logAuditEvent({
+      actor: currentUser,
+      action: AUDIT_ACTIONS.TASK_ATTACHMENT_ADD,
+      targetType: "TASK",
+      targetId: taskId,
+      details: {
+        actorRole: currentUser.role,
+        taskCode: task.code,
+        changes: {
+          attachmentAdded: {
+            id: attachment.id,
+            fileName: attachment.fileName,
+            fileSize: attachment.fileSize,
+            mimeType: attachment.mimeType,
+          },
+        },
       },
     });
 
@@ -154,6 +176,24 @@ export async function DELETE(
       return NextResponse.json({ error: "Доступ заборонено" }, { status: 403 });
     }
 
+    const task = await prisma.task.findUnique({
+      where: { id: taskId },
+      select: { id: true, projectId: true, code: true },
+    });
+    if (!task) {
+      return NextResponse.json({ error: "Задачу не знайдено" }, { status: 404 });
+    }
+    if (projectId === "all") {
+      const hasTaskProjectAccess = await hasProjectAccess(
+        currentUser.userId,
+        task.projectId,
+        currentUser.role
+      );
+      if (!hasTaskProjectAccess) {
+        return NextResponse.json({ error: "Доступ заборонено" }, { status: 403 });
+      }
+    }
+
     const { searchParams } = new URL(req.url);
     const attachmentId = searchParams.get("attachmentId");
 
@@ -165,29 +205,57 @@ export async function DELETE(
       where: { id: attachmentId, taskId },
     });
 
-    if (attachment) {
-      // Attempt to delete physical file from primary uploads directory or legacy fallback
-      try {
-        const uploadDir = getUploadsDir();
-        const baseName = path.basename(attachment.fileUrl);
-        const primaryPath = resolveUploadFilePath(baseName, uploadDir);
-        if (primaryPath && fs.existsSync(primaryPath)) {
-          fs.unlinkSync(primaryPath);
-        }
+    if (!attachment) {
+      return NextResponse.json({ error: "Файл не знайдено" }, { status: 404 });
+    }
 
-        const legacyDir = path.join(process.cwd(), "public", "uploads");
-        const fallbackPath = resolveUploadFilePath(baseName, legacyDir);
-        if (fallbackPath && fallbackPath !== primaryPath && fs.existsSync(fallbackPath)) {
-          fs.unlinkSync(fallbackPath);
-        }
-      } catch (e) {
-        // ignore physical file delete failure
+    if (!canDeleteAttachment(currentUser, attachment)) {
+      return NextResponse.json(
+        { error: "Ви можете видаляти лише власні файли" },
+        { status: 403 }
+      );
+    }
+
+    // Attempt to delete physical file from primary uploads directory or legacy fallback
+    try {
+      const uploadDir = getUploadsDir();
+      const baseName = path.basename(attachment.fileUrl);
+      const primaryPath = resolveUploadFilePath(baseName, uploadDir);
+      if (primaryPath && fs.existsSync(primaryPath)) {
+        fs.unlinkSync(primaryPath);
       }
 
-      await prisma.attachment.delete({
-        where: { id: attachmentId },
-      });
+      const legacyDir = path.join(process.cwd(), "public", "uploads");
+      const fallbackPath = resolveUploadFilePath(baseName, legacyDir);
+      if (fallbackPath && fallbackPath !== primaryPath && fs.existsSync(fallbackPath)) {
+        fs.unlinkSync(fallbackPath);
+      }
+    } catch (e) {
+      // ignore physical file delete failure
     }
+
+    await prisma.attachment.delete({
+      where: { id: attachmentId },
+    });
+
+    await logAuditEvent({
+      actor: currentUser,
+      action: AUDIT_ACTIONS.TASK_ATTACHMENT_DELETE,
+      targetType: "TASK",
+      targetId: taskId,
+      details: {
+        actorRole: currentUser.role,
+        taskCode: task.code,
+        changes: {
+          attachmentDeleted: {
+            id: attachment.id,
+            fileName: attachment.fileName,
+            fileSize: attachment.fileSize,
+            mimeType: attachment.mimeType,
+          },
+        },
+      },
+    });
 
     return NextResponse.json({ success: true });
   } catch (error: any) {

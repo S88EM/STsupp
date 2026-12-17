@@ -150,3 +150,113 @@ export function isSafeInlineMimeType(mimeType: string): boolean {
   const baseMime = (mimeType || "").split(";")[0].trim().toLowerCase();
   return SAFE_INLINE_MIME_TYPES.has(baseMime);
 }
+
+export interface ByteRange {
+  start: number;
+  end: number;
+}
+
+/**
+ * Parses an HTTP Range header (single byte range) against a known file size.
+ * Returns null when no Range header is provided, "invalid" when unsatisfiable/malformed,
+ * or { start, end } inclusive byte offsets.
+ */
+export function parseByteRange(
+  rangeHeader: string | null,
+  fileSize: number
+): ByteRange | "invalid" | null {
+  if (!rangeHeader) return null;
+  if (!Number.isInteger(fileSize) || fileSize <= 0) return "invalid";
+
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+  if (!match) return "invalid";
+
+  const [, startStr, endStr] = match;
+  if (!startStr && !endStr) return "invalid";
+
+  let start: number;
+  let end: number;
+
+  if (!startStr) {
+    const suffix = Number(endStr);
+    if (!Number.isInteger(suffix) || suffix <= 0) return "invalid";
+    start = Math.max(0, fileSize - suffix);
+    end = fileSize - 1;
+  } else if (!endStr) {
+    start = Number(startStr);
+    end = fileSize - 1;
+  } else {
+    start = Number(startStr);
+    end = Math.min(Number(endStr), fileSize - 1);
+  }
+
+  if (
+    !Number.isInteger(start) ||
+    !Number.isInteger(end) ||
+    start < 0 ||
+    start > end ||
+    start >= fileSize
+  ) {
+    return "invalid";
+  }
+
+  return { start, end };
+}
+
+/**
+ * Creates a Web ReadableStream backed by fs.createReadStream with abort and cancel cleanup.
+ */
+export function createFileWebStream(
+  filePath: string,
+  options?: { start?: number; end?: number; signal?: AbortSignal }
+): ReadableStream<Uint8Array> {
+  const nodeStream = fs.createReadStream(filePath, {
+    start: options?.start,
+    end: options?.end,
+    highWaterMark: 64 * 1024,
+  });
+
+  const signal = options?.signal;
+  const onAbort = () => {
+    nodeStream.destroy();
+  };
+
+  const cleanup = () => {
+    if (signal) {
+      signal.removeEventListener("abort", onAbort);
+    }
+  };
+
+  if (signal) {
+    if (signal.aborted) {
+      nodeStream.destroy();
+    } else {
+      signal.addEventListener("abort", onAbort, { once: true });
+    }
+  }
+
+  const iterator = nodeStream[Symbol.asyncIterator]();
+
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { value, done } = await iterator.next();
+        if (done) {
+          cleanup();
+          controller.close();
+          return;
+        }
+        const buf = Buffer.isBuffer(value) ? value : Buffer.from(value);
+        controller.enqueue(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength));
+      } catch (err) {
+        cleanup();
+        nodeStream.destroy();
+        controller.error(err);
+      }
+    },
+    cancel() {
+      cleanup();
+      nodeStream.destroy();
+    },
+  });
+}

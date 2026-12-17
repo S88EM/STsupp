@@ -21,8 +21,10 @@ import {
   Clock,
   ChevronDown,
   ChevronUp,
+  Paperclip,
+  Trash2,
 } from "lucide-react";
-import { formatTimeAgo } from "@/lib/utils";
+import { formatTimeAgo, formatFileSize } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 
 export interface AuditLogItem {
@@ -112,7 +114,7 @@ export const TaskHistoryTimeline: React.FC<TaskHistoryTimelineProps> = ({
   };
 
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
-  const [filterType, setFilterType] = useState<"all" | "assignee" | "status" | "content" | "priority">("all");
+  const [filterType, setFilterType] = useState<"all" | "assignee" | "status" | "content" | "priority" | "files">("all");
   const [expandedDescriptions, setExpandedDescriptions] = useState<Record<string, boolean>>({});
 
   const toggleDescriptionExpand = (logId: string) => {
@@ -135,6 +137,14 @@ export const TaskHistoryTimeline: React.FC<TaskHistoryTimelineProps> = ({
       }
       if (filterType === "priority") {
         return Boolean(changes.priority);
+      }
+      if (filterType === "files") {
+        return Boolean(
+          changes.attachmentAdded ||
+            changes.attachmentDeleted ||
+            log.action === "TASK_ATTACHMENT_ADD" ||
+            log.action === "TASK_ATTACHMENT_DELETE"
+        );
       }
       return true;
     });
@@ -203,6 +213,15 @@ export const TaskHistoryTimeline: React.FC<TaskHistoryTimelineProps> = ({
               }`}
             >
               {isEn ? "Priority" : "Пріоритет"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterType("files")}
+              className={`px-2 py-1 rounded text-[11px] font-semibold transition-colors cursor-pointer ${
+                filterType === "files" ? "bg-card text-emerald-400 shadow-xs" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {isEn ? "Files" : "Файли"}
             </button>
           </div>
         </div>
@@ -279,6 +298,10 @@ export const TaskHistoryTimeline: React.FC<TaskHistoryTimelineProps> = ({
                     <ArrowRightLeft className="w-2.5 h-2.5 text-blue-400" />
                   ) : changes.title || changes.description ? (
                     <Pencil className="w-2.5 h-2.5 text-amber-400" />
+                  ) : changes.attachmentAdded ? (
+                    <Paperclip className="w-2.5 h-2.5 text-emerald-400" />
+                  ) : changes.attachmentDeleted ? (
+                    <Trash2 className="w-2.5 h-2.5 text-red-400" />
                   ) : changes.priority ? (
                     <AlertCircle className="w-2.5 h-2.5 text-red-400" />
                   ) : (
@@ -573,6 +596,46 @@ export const TaskHistoryTimeline: React.FC<TaskHistoryTimelineProps> = ({
                     )}
 
                     {/* Fallback if no specific diff matched */}
+                    {/* Attachment added */}
+                    {changes.attachmentAdded && (
+                      <div className="flex items-center justify-between gap-2 flex-wrap p-2 rounded-lg bg-emerald-500/5 border border-emerald-500/20">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Paperclip className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+                          <span className="font-medium text-muted-foreground">
+                            {isEn ? "File attached:" : "Додано файл:"}
+                          </span>
+                          <span className="font-semibold text-emerald-400 truncate">
+                            {changes.attachmentAdded.fileName}
+                          </span>
+                        </div>
+                        {typeof changes.attachmentAdded.fileSize === "number" && (
+                          <span className="text-[11px] text-muted-foreground font-mono">
+                            {formatFileSize(changes.attachmentAdded.fileSize)}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Attachment deleted */}
+                    {changes.attachmentDeleted && (
+                      <div className="flex items-center justify-between gap-2 flex-wrap p-2 rounded-lg bg-destructive/5 border border-destructive/20">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Trash2 className="w-3.5 h-3.5 text-destructive flex-shrink-0" />
+                          <span className="font-medium text-muted-foreground">
+                            {isEn ? "File deleted:" : "Видалено файл:"}
+                          </span>
+                          <span className="font-semibold text-destructive line-through truncate">
+                            {changes.attachmentDeleted.fileName}
+                          </span>
+                        </div>
+                        {typeof changes.attachmentDeleted.fileSize === "number" && (
+                          <span className="text-[11px] text-muted-foreground font-mono">
+                            {formatFileSize(changes.attachmentDeleted.fileSize)}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
                     {Object.keys(changes).length === 0 && (
                       <div className="text-muted-foreground italic">
                         {isEn ? "Task properties were updated." : "Параметри задачі було оновлено."}

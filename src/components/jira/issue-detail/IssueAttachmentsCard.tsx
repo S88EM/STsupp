@@ -1,28 +1,34 @@
 "use client";
 
 import React, { useState } from "react";
-import { Paperclip, Film, FileText } from "lucide-react";
+import { Paperclip, Film, FileText, Trash2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { canDeleteAttachment } from "@/lib/utils";
 
 interface AttachmentItem {
   id: string;
   fileUrl: string;
   fileName: string;
   mimeType?: string;
+  uploaderId?: string | null;
 }
 
 interface IssueAttachmentsCardProps {
   attachments: AttachmentItem[] | undefined;
   uploadingFile: boolean;
   onUploadFile: (file: File) => void;
+  onDeleteAttachment?: (attachmentId: string) => void | Promise<void>;
+  currentUser?: { id?: string; role?: string } | null;
 }
 
 export function IssueAttachmentsCard({
   attachments,
   uploadingFile,
   onUploadFile,
+  onDeleteAttachment,
+  currentUser,
 }: IssueAttachmentsCardProps) {
-  const { dict } = useI18n();
+  const { dict, locale } = useI18n();
   const [isDragging, setIsDragging] = useState(false);
 
   const handleDrop = (e: React.DragEvent) => {
@@ -89,32 +95,60 @@ export function IssueAttachmentsCard({
               att.mimeType?.startsWith("image/") ||
               /\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(att.fileUrl);
             const isVideo = att.mimeType?.startsWith("video/");
+            const canDelete = Boolean(
+              onDeleteAttachment && canDeleteAttachment(currentUser, att)
+            );
 
             return (
-              <a
+              <div
                 key={att.id}
-                href={att.fileUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group p-2 rounded-lg bg-secondary/30 border border-border/80 hover:border-primary/50 transition-all flex flex-col gap-1.5 overflow-hidden"
+                className="relative group p-2 rounded-lg bg-secondary/30 border border-border/80 hover:border-primary/50 transition-all overflow-hidden"
               >
-                <div className="h-20 w-full rounded bg-secondary flex items-center justify-center overflow-hidden">
-                  {isImage ? (
-                    <img
-                      src={att.fileUrl}
-                      alt={att.fileName}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                    />
-                  ) : isVideo ? (
-                    <Film className="w-6 h-6 text-primary" />
-                  ) : (
-                    <FileText className="w-6 h-6 text-muted-foreground" />
-                  )}
-                </div>
-                <span className="text-[11px] font-medium text-foreground truncate block">
-                  {att.fileName}
-                </span>
-              </a>
+                {canDelete && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const msg =
+                        locale === "en"
+                          ? `Delete attachment "${att.fileName}"?`
+                          : `Видалити файл «${att.fileName}»?`;
+                      if (confirm(msg)) {
+                        onDeleteAttachment?.(att.id);
+                      }
+                    }}
+                    title={locale === "en" ? "Delete file" : "Видалити файл"}
+                    className="absolute top-3 right-3 z-10 p-1 rounded-md bg-background/85 hover:bg-destructive text-muted-foreground hover:text-destructive-foreground border border-border/80 shadow-sm opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-all cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
+                <a
+                  href={att.fileUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex flex-col gap-1.5"
+                >
+                  <div className="h-20 w-full rounded bg-secondary flex items-center justify-center overflow-hidden">
+                    {isImage ? (
+                      <img
+                        src={att.fileUrl}
+                        alt={att.fileName}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                      />
+                    ) : isVideo ? (
+                      <Film className="w-6 h-6 text-primary" />
+                    ) : (
+                      <FileText className="w-6 h-6 text-muted-foreground" />
+                    )}
+                  </div>
+                  <span className="text-[11px] font-medium text-foreground truncate block">
+                    {att.fileName}
+                  </span>
+                </a>
+              </div>
             );
           })}
         </div>

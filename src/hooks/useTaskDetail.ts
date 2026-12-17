@@ -399,6 +399,7 @@ export function useTaskDetail({
             ...prev,
             attachments: [newAttachment, ...(prev.attachments || [])],
           }));
+          await loadTaskDetails();
           onTaskUpdated?.();
         } else {
           const err = await res.json().catch(() => ({}));
@@ -426,7 +427,11 @@ export function useTaskDetail({
             ...prev,
             attachments: (prev.attachments || []).filter((a: any) => a.id !== attachmentId),
           }));
+          await loadTaskDetails();
           onTaskUpdated?.();
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          alert(errData.error || "Не вдалося видалити файл");
         }
       } catch (err) {
         console.error("Delete attachment error:", err);

@@ -18,6 +18,7 @@ export interface AttachmentItem {
   fileName: string;
   fileUrl: string;
   fileSize: number;
+  uploaderId?: string | null;
   mimeType: string;
   createdAt: string;
 }

@@ -63,8 +63,8 @@ export function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     /*
-     * Match all request paths except static files
+     * Match all request paths except static files and binary upload/download routes
      */
-    "/((?!_next/static|_next/image|favicon.ico).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/uploads|uploads|api/settings/backup/restore|api/projects/[^/]+/tasks/[^/]+/attachments).*)",
   ],
 };

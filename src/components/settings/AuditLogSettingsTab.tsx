@@ -75,6 +75,16 @@ function getAuditBadge(action: string) {
         label: "Редагування задачі",
         color: "bg-amber-500/10 text-amber-400 border-amber-500/30",
       };
+    case "TASK_ATTACHMENT_ADD":
+      return {
+        label: "Додавання файлу",
+        color: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
+      };
+    case "TASK_ATTACHMENT_DELETE":
+      return {
+        label: "Видалення файлу",
+        color: "bg-destructive/10 text-destructive border-destructive/30",
+      };
     default:
       return {
         label: action,

@@ -51,6 +51,7 @@ export const IssueDetailContent: React.FC<IssueDetailContentProps> = ({
     handleToggleLabel,
     handleClosePermanently,
     handleUploadFile,
+    handleDeleteAttachment,
     handleToggleSubtask,
     handleDeleteSubtask,
     handleAddSubtask,
@@ -111,6 +112,8 @@ export const IssueDetailContent: React.FC<IssueDetailContentProps> = ({
           attachments={task.attachments}
           uploadingFile={uploadingFile}
           onUploadFile={handleUploadFile}
+          onDeleteAttachment={handleDeleteAttachment}
+          currentUser={currentUser}
         />
 
         {/* Subtasks block */}

@@ -45,3 +45,20 @@ export function formatFileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+/**
+ * Checks if the user is permitted to delete an attachment:
+ * ADMIN and ENGINEER can delete any attachment; CLIENT can delete only their own uploads.
+ */
+export function canDeleteAttachment(
+  user: { userId?: string | null; id?: string | null; role?: string | null } | null | undefined,
+  attachment: { uploaderId?: string | null } | null | undefined
+): boolean {
+  if (!user || !attachment) return false;
+  if (user.role === "ADMIN" || user.role === "ENGINEER") {
+    return true;
+  }
+  const uid = user.userId || user.id;
+  if (!uid) return false;
+  return Boolean(attachment.uploaderId && attachment.uploaderId === uid);
+}

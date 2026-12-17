@@ -1,12 +1,17 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import fs from "fs";
+import os from "os";
 import path from "path";
 import {
   resolveUploadFilePath,
   getExtensionForUpload,
   getMimeTypeFromFilename,
   isSafeInlineMimeType,
+  parseByteRange,
+  createFileWebStream,
 } from "../src/lib/uploads";
+import { canDeleteAttachment } from "../src/lib/utils";
 
 describe("uploads utility", () => {
   const baseDir = path.resolve("/tmp/stsup-uploads-test");
@@ -81,6 +86,105 @@ describe("uploads utility", () => {
       const binMime = getMimeTypeFromFilename("installer.exe");
       assert.equal(binMime, "application/octet-stream");
       assert.equal(isSafeInlineMimeType(binMime), false);
+    });
+  });
+
+  describe("parseByteRange", () => {
+    const twentyMb = 20 * 1024 * 1024;
+
+    test("returns null when Range header is missing", () => {
+      assert.equal(parseByteRange(null, twentyMb), null);
+    });
+
+    test("parses explicit, open-ended (>10MB offset), suffix, and clamped ranges", () => {
+      assert.deepEqual(parseByteRange("bytes=0-1023", twentyMb), { start: 0, end: 1023 });
+      assert.deepEqual(parseByteRange("bytes=10485760-", twentyMb), {
+        start: 10485760,
+        end: twentyMb - 1,
+      });
+      assert.deepEqual(parseByteRange("bytes=-512", twentyMb), {
+        start: twentyMb - 512,
+        end: twentyMb - 1,
+      });
+      assert.deepEqual(parseByteRange("bytes=0-99999999", twentyMb), {
+        start: 0,
+        end: twentyMb - 1,
+      });
+    });
+
+    test("rejects unsatisfiable, malformed, or empty-file ranges", () => {
+      assert.equal(parseByteRange("bytes=99999999-", twentyMb), "invalid");
+      assert.equal(parseByteRange("bytes=500-100", twentyMb), "invalid");
+      assert.equal(parseByteRange("bytes=abc", twentyMb), "invalid");
+      assert.equal(parseByteRange("bytes=0-10", 0), "invalid");
+    });
+  });
+
+  describe("createFileWebStream", () => {
+    test("streams full file and partial byte range accurately", async () => {
+      const tmpFile = path.join(os.tmpdir(), `stsup-stream-test-${Date.now()}.bin`);
+      const payload = Buffer.from("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+      fs.writeFileSync(tmpFile, payload);
+
+      try {
+        const readAll = async (stream: ReadableStream<Uint8Array>): Promise<Buffer> => {
+          const reader = stream.getReader();
+          const chunks: Uint8Array[] = [];
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            if (value) chunks.push(value);
+          }
+          return Buffer.concat(chunks);
+        };
+
+        const fullData = await readAll(createFileWebStream(tmpFile));
+        assert.equal(fullData.toString(), payload.toString());
+
+        const rangeData = await readAll(
+          createFileWebStream(tmpFile, { start: 5, end: 14 })
+        );
+        assert.equal(rangeData.toString(), payload.subarray(5, 15).toString());
+      } finally {
+        if (fs.existsSync(tmpFile)) {
+          fs.unlinkSync(tmpFile);
+        }
+      }
+    });
+  });
+
+  describe("canDeleteAttachment", () => {
+    test("allows ADMIN and ENGINEER to delete any attachment", () => {
+      const att = { uploaderId: "client-1" };
+      const legacyAtt = { uploaderId: null };
+      assert.equal(canDeleteAttachment({ id: "admin-1", role: "ADMIN" }, att), true);
+      assert.equal(canDeleteAttachment({ id: "admin-1", role: "ADMIN" }, legacyAtt), true);
+      assert.equal(canDeleteAttachment({ id: "eng-1", role: "ENGINEER" }, att), true);
+      assert.equal(canDeleteAttachment({ id: "eng-1", role: "ENGINEER" }, legacyAtt), true);
+    });
+
+    test("allows CLIENT to delete only their own attachments", () => {
+      assert.equal(
+        canDeleteAttachment({ id: "client-1", role: "CLIENT" }, { uploaderId: "client-1" }),
+        true
+      );
+      assert.equal(
+        canDeleteAttachment({ userId: "client-1", role: "CLIENT" }, { uploaderId: "client-1" }),
+        true
+      );
+      assert.equal(
+        canDeleteAttachment({ id: "client-1", role: "CLIENT" }, { uploaderId: "client-2" }),
+        false
+      );
+      assert.equal(
+        canDeleteAttachment({ id: "client-1", role: "CLIENT" }, { uploaderId: null }),
+        false
+      );
+    });
+
+    test("rejects unauthenticated or missing attachment", () => {
+      assert.equal(canDeleteAttachment(null, { uploaderId: "client-1" }), false);
+      assert.equal(canDeleteAttachment({ id: "admin-1", role: "ADMIN" }, null), false);
     });
   });
 });

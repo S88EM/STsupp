@@ -259,6 +259,31 @@ export const ClientTicketDetailModal: React.FC<ClientTicketDetailModalProps> = (
     }
   };
 
+  const handleDeleteAttachment = async (attachmentId: string) => {
+    if (!task) return;
+    setError(null);
+    try {
+      const res = await fetch(
+        `/api/projects/${projectId}/tasks/${task.id}/attachments?attachmentId=${attachmentId}`,
+        { method: "DELETE" }
+      );
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(
+          errData.error ||
+            (locale === "en" ? "Failed to delete file" : "Не вдалося видалити файл")
+        );
+      }
+      await loadTask();
+      onTicketUpdated?.();
+    } catch (err: any) {
+      console.error("Delete attachment error:", err);
+      setError(
+        err.message || (locale === "en" ? "File delete error" : "Помилка видалення файлу")
+      );
+    }
+  };
+
   // Support paste event (Ctrl+V) for replying with screenshots
   useEffect(() => {
     if (!isOpen || !task) return;
@@ -413,6 +438,8 @@ export const ClientTicketDetailModal: React.FC<ClientTicketDetailModalProps> = (
               attachments={task.attachments}
               uploading={uploadingFile}
               onUploadFile={uploadSingleFile}
+              onDeleteAttachment={handleDeleteAttachment}
+              currentUser={currentUser}
             />
 
             {/* Audit / Activity History Section */}

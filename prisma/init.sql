@@ -135,6 +135,8 @@ CREATE TABLE IF NOT EXISTS "Attachment" (
     CONSTRAINT "Attachment_pkey" PRIMARY KEY ("id")
 );
 
+ALTER TABLE "Attachment" ADD COLUMN IF NOT EXISTS "uploaderId" TEXT;
+
 CREATE TABLE IF NOT EXISTS "AiRecommendation" (
     "id" TEXT NOT NULL,
     "taskId" TEXT NOT NULL,
@@ -157,6 +159,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS "Task_projectId_taskNumber_key" ON "Task"("pro
 CREATE INDEX IF NOT EXISTS "Subtask_taskId_orderIndex_idx" ON "Subtask"("taskId", "orderIndex");
 CREATE INDEX IF NOT EXISTS "Comment_taskId_createdAt_idx" ON "Comment"("taskId", "createdAt");
 CREATE INDEX IF NOT EXISTS "Attachment_taskId_idx" ON "Attachment"("taskId");
+CREATE INDEX IF NOT EXISTS "Attachment_uploaderId_idx" ON "Attachment"("uploaderId");
 CREATE INDEX IF NOT EXISTS "AiRecommendation_taskId_idx" ON "AiRecommendation"("taskId");
 
 DO $$ BEGIN
@@ -209,6 +212,10 @@ EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 DO $$ BEGIN
     ALTER TABLE "AiRecommendation" ADD CONSTRAINT "AiRecommendation_taskId_fkey" FOREIGN KEY ("taskId") REFERENCES "Task"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+    ALTER TABLE "Attachment" ADD CONSTRAINT "Attachment_uploaderId_fkey" FOREIGN KEY ("uploaderId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 CREATE TABLE IF NOT EXISTS "TaskWatcher" (

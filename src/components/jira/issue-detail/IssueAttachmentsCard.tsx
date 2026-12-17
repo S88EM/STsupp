@@ -119,7 +119,7 @@ export function IssueAttachmentsCard({
                       }
                     }}
                     title={locale === "en" ? "Delete file" : "Видалити файл"}
-                    className="absolute top-3 right-3 z-10 p-1 rounded-md bg-background/85 hover:bg-destructive text-muted-foreground hover:text-destructive-foreground border border-border/80 shadow-sm opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-all cursor-pointer"
+                    className="absolute top-3 right-3 z-10 p-1 rounded-md bg-background/90 hover:bg-destructive text-muted-foreground hover:text-destructive-foreground border border-border/80 shadow-sm opacity-85 hover:opacity-100 transition-all cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

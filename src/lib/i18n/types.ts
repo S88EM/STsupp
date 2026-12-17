@@ -344,6 +344,7 @@ export interface TranslationDictionary {
     tabTelegram: string;
     tabAudit: string;
     tabBackup: string;
+    tabDiagnostics: string;
     telegramTitle: string;
     telegramToken: string;
     telegramChatId: string;
@@ -421,5 +422,31 @@ export interface TranslationDictionary {
     switchProject: string;
     myTickets: string;
     allTickets: string;
+  };
+  diagnostics: {
+    title: string;
+    subtitle: string;
+    securityNotice: string;
+    envVersion: string;
+    envRuntime: string;
+    envMode: string;
+    envUptime: string;
+    envMemory: string;
+    sourceLabel: string;
+    severityLabel: string;
+    linesLabel: string;
+    searchPlaceholder: string;
+    severityAll: string;
+    severityError: string;
+    severityWarn: string;
+    severityInfo: string;
+    refreshBtn: string;
+    downloadBtn: string;
+    downloading: string;
+    emptyLogs: string;
+    truncatedNotice: string;
+    linesShown: string;
+    loadError: string;
+    downloadError: string;
   };
 }

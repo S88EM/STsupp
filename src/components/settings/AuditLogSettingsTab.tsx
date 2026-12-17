@@ -70,6 +70,16 @@ function getAuditBadge(action: string) {
         label: "Відновлення з бекапу",
         color: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
       };
+    case "DIAGNOSTICS_LOGS_VIEW":
+      return {
+        label: "Перегляд логів",
+        color: "bg-cyan-500/10 text-cyan-400 border-cyan-500/30",
+      };
+    case "DIAGNOSTICS_LOGS_DOWNLOAD":
+      return {
+        label: "Завантаження логів",
+        color: "bg-indigo-500/10 text-indigo-400 border-indigo-500/30",
+      };
     case "TASK_UPDATE":
       return {
         label: "Редагування задачі",

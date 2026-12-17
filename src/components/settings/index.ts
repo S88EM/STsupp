@@ -6,3 +6,4 @@ export * from "./DictionariesSettingsTab";
 export * from "./TelegramSettingsTab";
 export * from "./AuditLogSettingsTab";
 export * from "./BackupSettingsTab";
+export * from "./DiagnosticsSettingsTab";

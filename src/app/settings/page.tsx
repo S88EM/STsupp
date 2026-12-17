@@ -12,6 +12,7 @@ import {
   TelegramSettingsTab,
   AuditLogSettingsTab,
   BackupSettingsTab,
+  DiagnosticsSettingsTab,
   SettingsTab,
   TelegramStatus,
 } from "@/components/settings";
@@ -32,7 +33,7 @@ export default function SettingsPage() {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const tab = params.get("tab");
-      if (tab === "general" || tab === "audit" || tab === "smtp" || tab === "dictionaries" || tab === "telegram" || tab === "backup") {
+      if (tab === "general" || tab === "audit" || tab === "smtp" || tab === "dictionaries" || tab === "telegram" || tab === "backup" || tab === "diagnostics") {
         setActiveTab(tab as SettingsTab);
       }
     }
@@ -150,6 +151,10 @@ export default function SettingsPage() {
 
         <div className={activeTab === "backup" ? "block" : "hidden"}>
           <BackupSettingsTab />
+        </div>
+
+        <div className={activeTab === "diagnostics" ? "block" : "hidden"}>
+          <DiagnosticsSettingsTab isActive={activeTab === "diagnostics"} />
         </div>
       </main>
     </div>

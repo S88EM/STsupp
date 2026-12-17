@@ -14,6 +14,7 @@ import {
   Sliders,
   ShieldCheck,
   Database,
+  Terminal,
 } from "lucide-react";
 import { SettingsTab, TelegramStatus } from "./types";
 import { useI18n } from "@/lib/i18n";
@@ -194,6 +195,18 @@ export function SettingsHeader({
         >
           <Database className="w-4 h-4 text-emerald-400" />
           <span>{dict.settings.tabBackup}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onTabChange("diagnostics")}
+          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+            activeTab === "diagnostics"
+              ? "border-primary text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <Terminal className="w-4 h-4 text-cyan-400" />
+          <span>{dict.settings.tabDiagnostics}</span>
         </button>
       </div>
     </div>

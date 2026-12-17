@@ -116,6 +116,43 @@ export async function hasProjectAccess(
   return Boolean(project);
 }
 
+/**
+ * Verifies that a task exists, belongs to the requested projectIdParam (unless "all"),
+ * and that the user has access to the task's actual project.
+ */
+export async function verifyTaskAccess(
+  user: SessionPayload,
+  projectIdParam: string,
+  taskId: string
+): Promise<
+  | { ok: true; task: { id: string; projectId: string; title: string } }
+  | { ok: false; status: 403 | 404; error: string }
+> {
+  if (projectIdParam === "all" && user.role === "CLIENT") {
+    return { ok: false, status: 403, error: "Доступ заборонено" };
+  }
+
+  const task = await prisma.task.findUnique({
+    where: { id: taskId },
+    select: { id: true, projectId: true, title: true },
+  });
+
+  if (!task) {
+    return { ok: false, status: 404, error: "Задачу не знайдено" };
+  }
+
+  if (projectIdParam !== "all" && task.projectId !== projectIdParam) {
+    return { ok: false, status: 404, error: "Задачу не знайдено в цьому проекті" };
+  }
+
+  const allowed = await hasProjectAccess(user.userId, task.projectId, user.role, user.email);
+  if (!allowed) {
+    return { ok: false, status: 403, error: "Доступ до проекту заборонено" };
+  }
+
+  return { ok: true, task };
+}
+
 export function canDeleteTasks(role: string): boolean {
   return role === "ADMIN";
 }

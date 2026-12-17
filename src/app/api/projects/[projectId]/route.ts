@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, hasProjectAccess, canManageProjects } from "@/lib/auth";
+import { sanitizeTaskForRole } from "@/lib/sanitize";
 
 export async function GET(
   req: Request,
@@ -23,6 +24,9 @@ export async function GET(
 
     // Support global context "all"
     if (projectId === "all") {
+      if (currentUser.role === "CLIENT") {
+        return NextResponse.json({ error: "Доступ заборонено" }, { status: 403 });
+      }
       const isSuperAdmin = currentUser?.role === "ADMIN";
       const whereClause = isSuperAdmin
         ? {}
@@ -160,6 +164,16 @@ export async function GET(
 
     if (!project) {
       return NextResponse.json({ error: "Проект не знайдено" }, { status: 404 });
+    }
+
+    if (currentUser.role === "CLIENT") {
+      return NextResponse.json({
+        ...project,
+        columns: project.columns.map((col) => ({
+          ...col,
+          tasks: col.tasks.map((t) => sanitizeTaskForRole(t, currentUser.role)),
+        })),
+      });
     }
 
     return NextResponse.json(project);

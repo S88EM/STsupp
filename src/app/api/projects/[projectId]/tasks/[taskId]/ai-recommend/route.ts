@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser, verifyTaskAccess } from "@/lib/auth";
 import { confluenceMcpService } from "@/lib/mcp-client";
 
 export async function POST(
@@ -7,7 +8,21 @@ export async function POST(
   { params }: { params: { projectId: string; taskId: string } }
 ) {
   try {
-    const { taskId } = params;
+    const { projectId, taskId } = params;
+    const currentUser = await getCurrentUser();
+    if (!currentUser) {
+      return NextResponse.json({ error: "Необхідно авторизуватися" }, { status: 401 });
+    }
+
+    if (currentUser.role !== "ADMIN" && currentUser.role !== "ENGINEER") {
+      return NextResponse.json({ error: "Доступ заборонено" }, { status: 403 });
+    }
+
+    const access = await verifyTaskAccess(currentUser, projectId, taskId);
+    if (!access.ok) {
+      return NextResponse.json({ error: access.error }, { status: access.status });
+    }
+
     const body = await req.json().catch(() => ({}));
     const { postAsComment = false } = body;
 

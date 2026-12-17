@@ -34,8 +34,61 @@ export async function POST(
       updatedTasks, // array of { id: string; columnId: string; orderIndex: number }
     } = body;
 
-    if (!Array.isArray(updatedTasks)) {
+    if (!Array.isArray(updatedTasks) || updatedTasks.length === 0) {
       return NextResponse.json({ error: "updatedTasks array is required" }, { status: 400 });
+    }
+
+    const requestedTaskIds = Array.from(new Set(updatedTasks.map((t: any) => t?.id).filter(Boolean)));
+    const requestedColIds = Array.from(new Set(updatedTasks.map((t: any) => t?.columnId).filter(Boolean)));
+
+    if (requestedTaskIds.length !== updatedTasks.length) {
+      return NextResponse.json({ error: "Некоректний формат updatedTasks" }, { status: 400 });
+    }
+
+    const [dbTasks, dbColumns] = await Promise.all([
+      prisma.task.findMany({
+        where: { id: { in: requestedTaskIds } },
+        select: { id: true, projectId: true },
+      }),
+      prisma.column.findMany({
+        where: { id: { in: requestedColIds } },
+        select: { id: true, projectId: true },
+      }),
+    ]);
+
+    if (dbTasks.length !== requestedTaskIds.length) {
+      return NextResponse.json({ error: "Деякі задачі не знайдено" }, { status: 404 });
+    }
+
+    const taskProjectMap = new Map(dbTasks.map((t) => [t.id, t.projectId]));
+    const colProjectMap = new Map(dbColumns.map((c) => [c.id, c.projectId]));
+    const checkedProjects = new Set<string>();
+
+    for (const item of updatedTasks) {
+      const taskProjId = taskProjectMap.get(item.id);
+      const colProjId = colProjectMap.get(item.columnId);
+      if (!taskProjId || !colProjId || taskProjId !== colProjId) {
+        return NextResponse.json(
+          { error: "Задача та цільова колонка повинні належати одному проекту" },
+          { status: 400 }
+        );
+      }
+      if (projectId !== "all" && taskProjId !== projectId) {
+        return NextResponse.json(
+          { error: "Задача не належить вказаному проекту" },
+          { status: 403 }
+        );
+      }
+      if (!checkedProjects.has(taskProjId)) {
+        const projAllowed = await hasProjectAccess(currentUser.userId, taskProjId, currentUser.role);
+        if (!projAllowed) {
+          return NextResponse.json(
+            { error: "У вас немає доступу до одного з проєктів" },
+            { status: 403 }
+          );
+        }
+        checkedProjects.add(taskProjId);
+      }
     }
 
     let oldColumnId: string | null = null;

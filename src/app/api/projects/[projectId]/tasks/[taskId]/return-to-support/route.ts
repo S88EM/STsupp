@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser, hasProjectAccess } from "@/lib/auth";
+import { getCurrentUser, verifyTaskAccess } from "@/lib/auth";
+import { sanitizeTaskForRole } from "@/lib/sanitize";
 import { notifyStatusChange, notifyTaskAssignment, notifyNewComment } from "@/lib/notifications";
 import { logAuditEvent, AUDIT_ACTIONS } from "@/lib/audit";
 
@@ -16,9 +17,9 @@ export async function POST(
       return NextResponse.json({ error: "Необхідно авторизуватися" }, { status: 401 });
     }
 
-    const hasAccess = await hasProjectAccess(currentUser.userId, projectId, currentUser.role);
-    if (!hasAccess) {
-      return NextResponse.json({ error: "У вас немає доступу до цієї задачі" }, { status: 403 });
+    const access = await verifyTaskAccess(currentUser, projectId, taskId);
+    if (!access.ok) {
+      return NextResponse.json({ error: access.error }, { status: access.status });
     }
 
     const body = await req.json().catch(() => ({}));
@@ -269,7 +270,7 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      task: updatedTask,
+      task: sanitizeTaskForRole(updatedTask, currentUser.role),
       comment: createdComment,
       message: "Звернення успішно повернуто до служби підтримки",
     });

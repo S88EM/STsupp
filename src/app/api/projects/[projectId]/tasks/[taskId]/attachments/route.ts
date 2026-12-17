@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import path from "path";
 import fs from "fs";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser, hasProjectAccess } from "@/lib/auth";
+import { getCurrentUser, verifyTaskAccess } from "@/lib/auth";
 import {
   getSystemSettings,
   getMaxAttachmentSizeBytes,
@@ -28,9 +28,9 @@ export async function GET(
       return NextResponse.json({ error: "Необхідно авторизуватися" }, { status: 401 });
     }
 
-    const hasAccess = await hasProjectAccess(currentUser.userId, projectId, currentUser.role);
-    if (!hasAccess) {
-      return NextResponse.json({ error: "Доступ заборонено" }, { status: 403 });
+    const access = await verifyTaskAccess(currentUser, projectId, taskId);
+    if (!access.ok) {
+      return NextResponse.json({ error: access.error }, { status: access.status });
     }
 
     const attachments = await prisma.attachment.findMany({
@@ -57,9 +57,9 @@ export async function POST(
       return NextResponse.json({ error: "Необхідно авторизуватися" }, { status: 401 });
     }
 
-    const hasAccess = await hasProjectAccess(currentUser.userId, projectId, currentUser.role);
-    if (!hasAccess) {
-      return NextResponse.json({ error: "Доступ заборонено" }, { status: 403 });
+    const access = await verifyTaskAccess(currentUser, projectId, taskId);
+    if (!access.ok) {
+      return NextResponse.json({ error: access.error }, { status: access.status });
     }
 
     const task = await prisma.task.findUnique({
@@ -68,16 +68,6 @@ export async function POST(
     });
     if (!task) {
       return NextResponse.json({ error: "Задачу не знайдено" }, { status: 404 });
-    }
-    if (projectId === "all") {
-      const hasTaskProjectAccess = await hasProjectAccess(
-        currentUser.userId,
-        task.projectId,
-        currentUser.role
-      );
-      if (!hasTaskProjectAccess) {
-        return NextResponse.json({ error: "Доступ заборонено" }, { status: 403 });
-      }
     }
 
     const formData = await req.formData();
@@ -171,9 +161,9 @@ export async function DELETE(
       return NextResponse.json({ error: "Необхідно авторизуватися" }, { status: 401 });
     }
 
-    const hasAccess = await hasProjectAccess(currentUser.userId, projectId, currentUser.role);
-    if (!hasAccess) {
-      return NextResponse.json({ error: "Доступ заборонено" }, { status: 403 });
+    const access = await verifyTaskAccess(currentUser, projectId, taskId);
+    if (!access.ok) {
+      return NextResponse.json({ error: access.error }, { status: access.status });
     }
 
     const task = await prisma.task.findUnique({
@@ -182,16 +172,6 @@ export async function DELETE(
     });
     if (!task) {
       return NextResponse.json({ error: "Задачу не знайдено" }, { status: 404 });
-    }
-    if (projectId === "all") {
-      const hasTaskProjectAccess = await hasProjectAccess(
-        currentUser.userId,
-        task.projectId,
-        currentUser.role
-      );
-      if (!hasTaskProjectAccess) {
-        return NextResponse.json({ error: "Доступ заборонено" }, { status: 403 });
-      }
     }
 
     const { searchParams } = new URL(req.url);

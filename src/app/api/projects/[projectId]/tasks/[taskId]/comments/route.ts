@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser, hasProjectAccess } from "@/lib/auth";
+import { getCurrentUser, verifyTaskAccess } from "@/lib/auth";
 import { notifyNewComment } from "@/lib/notifications";
 
 export async function POST(
@@ -15,33 +15,26 @@ export async function POST(
       return NextResponse.json({ error: "Необхідно авторизуватися для додавання коментаря" }, { status: 401 });
     }
 
-    const hasAccess = await hasProjectAccess(currentUser.userId, projectId, currentUser.role);
-    if (!hasAccess) {
-      return NextResponse.json({ error: "У вас немає доступу до цієї задачі" }, { status: 403 });
+    const access = await verifyTaskAccess(currentUser, projectId, taskId);
+    if (!access.ok) {
+      return NextResponse.json({ error: access.error }, { status: access.status });
     }
 
     const body = await req.json();
-    const { content, authorType = "USER", authorName } = body;
+    const { content } = body;
 
     if (!content?.trim()) {
       return NextResponse.json({ error: "Текст коментаря обов'язковий" }, { status: 400 });
     }
 
-    let authorId: string | null = null;
-    if (authorType === "USER") {
-      authorId = currentUser?.userId || null;
-      if (!authorId) {
-        const fallback = await prisma.user.findFirst();
-        authorId = fallback?.id || null;
-      }
-    }
+    const authorId = currentUser.userId;
 
     const comment = await prisma.comment.create({
       data: {
         taskId,
         content: content.trim(),
-        authorType,
-        authorName: authorType === "AI_ASSISTANT" ? (authorName || "AI Асистент (Confluence)") : null,
+        authorType: "USER",
+        authorName: null,
         authorId,
       },
       include: {

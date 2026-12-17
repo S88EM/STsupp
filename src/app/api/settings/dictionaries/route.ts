@@ -14,13 +14,38 @@ export async function GET() {
     }
 
     const dict = getTaskDictionaries();
+    const isAdmin = currentUser.role === "ADMIN";
     const projects = await prisma.project.findMany({
+      where: isAdmin
+        ? undefined
+        : {
+            OR: [
+              { ownerId: currentUser.userId },
+              { members: { some: { userId: currentUser.userId } } },
+            ],
+          },
       select: { id: true, name: true, key: true },
       orderBy: { name: "asc" },
     });
 
+    if (isAdmin) {
+      return NextResponse.json({
+        ...dict,
+        projects,
+      });
+    }
+
+    const allowedProjectIds = new Set(projects.map((p) => p.id));
+    const filteredComponentsByProject: Record<string, any> = {};
+    for (const [projId, comps] of Object.entries(dict.componentsByProject || {})) {
+      if (allowedProjectIds.has(projId)) {
+        filteredComponentsByProject[projId] = comps;
+      }
+    }
+
     return NextResponse.json({
       ...dict,
+      componentsByProject: filteredComponentsByProject,
       projects,
     });
   } catch (error: any) {

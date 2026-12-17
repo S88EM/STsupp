@@ -6,7 +6,9 @@ import { getMailConfig, saveMailConfig } from "@/lib/email";
 import { getTelegramConfig, saveTelegramConfig } from "@/lib/telegram";
 import { getTaskDictionaries, saveTaskDictionaries } from "@/lib/dictionaries";
 import { logAuditEvent, AUDIT_ACTIONS } from "@/lib/audit";
-import { getUploadsDir } from "@/lib/uploads";
+import { getUploadsDir, resolveUploadFilePath } from "@/lib/uploads";
+
+const MAX_BACKUP_DECOMPRESSED_BYTES = 200 * 1024 * 1024; // 200 MB
 
 export interface BackupActor {
   userId?: string | null;
@@ -238,11 +240,20 @@ export async function createSystemBackup(actor: BackupActor): Promise<{
  */
 export function validateSystemBackup(rawBuffer: Buffer): BackupValidationResult {
   try {
+    if (rawBuffer.length > MAX_BACKUP_DECOMPRESSED_BYTES) {
+      return {
+        isValid: false,
+        error: "Розмір файлу резервної копії перевищує допустимий ліміт (200 МБ)",
+      };
+    }
+
     let jsonString: string;
 
     // Check if buffer is gzip compressed (magic bytes 0x1f 0x8b)
     if (rawBuffer.length >= 2 && rawBuffer[0] === 0x1f && rawBuffer[1] === 0x8b) {
-      const decompressed = zlib.gunzipSync(rawBuffer);
+      const decompressed = zlib.gunzipSync(rawBuffer, {
+        maxOutputLength: MAX_BACKUP_DECOMPRESSED_BYTES,
+      });
       jsonString = decompressed.toString("utf8");
     } else {
       jsonString = rawBuffer.toString("utf8");
@@ -488,7 +499,11 @@ export async function restoreSystemBackup(
     for (const f of files) {
       if (!f.fileUrl || !f.dataBase64) continue;
       const fileNameOnDisk = path.basename(f.fileUrl);
-      const targetPath = path.join(uploadDir, fileNameOnDisk);
+      const targetPath = resolveUploadFilePath(fileNameOnDisk, uploadDir);
+      if (!targetPath) {
+        console.warn(`[RESTORE WARNING] Skipping unsafe file path: ${f.fileUrl}`);
+        continue;
+      }
       try {
         const buf = Buffer.from(f.dataBase64, "base64");
         fs.writeFileSync(targetPath, buf);

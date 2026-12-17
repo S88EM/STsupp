@@ -1,30 +1,22 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser, hasProjectAccess } from "@/lib/auth";
+import { getCurrentUser, verifyTaskAccess } from "@/lib/auth";
 
 export async function POST(
   req: Request,
-  { params }: { params: { taskId: string } }
+  { params }: { params: { projectId: string; taskId: string } }
 ) {
   try {
-    const { taskId } = params;
+    const { projectId, taskId } = params;
     const currentUser = await getCurrentUser();
 
     if (!currentUser) {
       return NextResponse.json({ error: "Необхідно авторизуватися" }, { status: 401 });
     }
 
-    const task = await prisma.task.findUnique({
-      where: { id: taskId },
-      select: { projectId: true },
-    });
-    if (!task) {
-      return NextResponse.json({ error: "Задачу не знайдено" }, { status: 404 });
-    }
-
-    const hasAccess = await hasProjectAccess(currentUser.userId, task.projectId, currentUser.role);
-    if (!hasAccess) {
-      return NextResponse.json({ error: "Доступ заборонено" }, { status: 403 });
+    const access = await verifyTaskAccess(currentUser, projectId, taskId);
+    if (!access.ok) {
+      return NextResponse.json({ error: access.error }, { status: access.status });
     }
 
     const body = await req.json();
@@ -57,12 +49,18 @@ export async function POST(
 
 export async function PATCH(
   req: Request,
-  { params }: { params: { taskId: string } }
+  { params }: { params: { projectId: string; taskId: string } }
 ) {
   try {
+    const { projectId, taskId } = params;
     const currentUser = await getCurrentUser();
     if (!currentUser) {
       return NextResponse.json({ error: "Необхідно авторизуватися" }, { status: 401 });
+    }
+
+    const access = await verifyTaskAccess(currentUser, projectId, taskId);
+    if (!access.ok) {
+      return NextResponse.json({ error: access.error }, { status: access.status });
     }
 
     const { searchParams } = new URL(req.url);
@@ -72,6 +70,14 @@ export async function PATCH(
 
     if (!subtaskId) {
       return NextResponse.json({ error: "subtaskId is required" }, { status: 400 });
+    }
+
+    const existingSubtask = await prisma.subtask.findUnique({
+      where: { id: subtaskId },
+      select: { id: true, taskId: true },
+    });
+    if (!existingSubtask || existingSubtask.taskId !== taskId) {
+      return NextResponse.json({ error: "Підзадачу не знайдено" }, { status: 404 });
     }
 
     const updated = await prisma.subtask.update({
@@ -89,11 +95,20 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(req: Request) {
+export async function DELETE(
+  req: Request,
+  { params }: { params: { projectId: string; taskId: string } }
+) {
   try {
+    const { projectId, taskId } = params;
     const currentUser = await getCurrentUser();
     if (!currentUser) {
       return NextResponse.json({ error: "Необхідно авторизуватися" }, { status: 401 });
+    }
+
+    const access = await verifyTaskAccess(currentUser, projectId, taskId);
+    if (!access.ok) {
+      return NextResponse.json({ error: access.error }, { status: access.status });
     }
 
     const { searchParams } = new URL(req.url);
@@ -105,6 +120,14 @@ export async function DELETE(req: Request) {
 
     if (!subtaskId) {
       return NextResponse.json({ error: "subtaskId is required" }, { status: 400 });
+    }
+
+    const existingSubtask = await prisma.subtask.findUnique({
+      where: { id: subtaskId },
+      select: { id: true, taskId: true },
+    });
+    if (!existingSubtask || existingSubtask.taskId !== taskId) {
+      return NextResponse.json({ error: "Підзадачу не знайдено" }, { status: 404 });
     }
 
     await prisma.subtask.delete({ where: { id: subtaskId } });

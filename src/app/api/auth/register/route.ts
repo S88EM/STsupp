@@ -74,11 +74,13 @@ export async function POST(req: Request) {
         console.error("[Auth Register] Failed to send verification email:", err);
       });
 
+      const isDev = process.env.NODE_ENV !== "production";
+
       return NextResponse.json({
         success: true,
         needVerification: true,
         message: "Реєстрація успішна! Ми надіслали лист для підтвердження на вашу пошту. Будь ласка, перейдіть за посиланням у листі для активації акаунту.",
-        previewUrl: !isMailConfigured() ? verificationUrl : undefined,
+        previewUrl: isDev && !isMailConfigured() ? verificationUrl : undefined,
       });
     }
 

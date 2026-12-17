@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser, canManageProjects } from "@/lib/auth";
+import { getCurrentUser, hasProjectAccess, canManageProjects } from "@/lib/auth";
 
 export async function GET(
   req: Request,
@@ -8,6 +8,15 @@ export async function GET(
 ) {
   try {
     const { projectId } = params;
+    const currentUser = await getCurrentUser();
+    if (!currentUser) {
+      return NextResponse.json({ error: "Необхідно авторизуватися" }, { status: 401 });
+    }
+
+    const hasAccess = await hasProjectAccess(currentUser.userId, projectId, currentUser.role, currentUser.email);
+    if (!hasAccess) {
+      return NextResponse.json({ error: "Доступ заборонено" }, { status: 403 });
+    }
 
     const members = await prisma.projectMember.findMany({
       where: { projectId },
@@ -16,7 +25,7 @@ export async function GET(
           select: {
             id: true,
             name: true,
-            email: true,
+            email: currentUser.role !== "CLIENT",
             role: true,
             avatarUrl: true,
           },

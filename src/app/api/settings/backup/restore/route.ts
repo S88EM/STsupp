@@ -35,7 +35,8 @@ export async function POST(req: Request) {
     } else {
       const arrayBuffer = await req.arrayBuffer();
       buffer = Buffer.from(arrayBuffer);
-      confirmed = true;
+      const confirmHeader = req.headers.get("x-backup-confirm");
+      confirmed = confirmHeader === "true" || confirmHeader === "1";
     }
 
     if (!confirmed) {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser, hasProjectAccess, canDeleteTasks, canChangeTaskStatus } from "@/lib/auth";
+import { getCurrentUser, hasProjectAccess, verifyTaskAccess, canDeleteTasks, canChangeTaskStatus } from "@/lib/auth";
+import { sanitizeTaskForRole, sanitizeAuditLogsForRole } from "@/lib/sanitize";
 import { notifyStatusChange, notifyTaskAssignment } from "@/lib/notifications";
 import { logAuditEvent, AUDIT_ACTIONS } from "@/lib/audit";
 
@@ -16,9 +17,9 @@ export async function GET(
       return NextResponse.json({ error: "Необхідно авторизуватися" }, { status: 401 });
     }
 
-    const hasAccess = await hasProjectAccess(currentUser.userId, projectId, currentUser.role);
-    if (!hasAccess) {
-      return NextResponse.json({ error: "У вас немає доступу до цієї задачі" }, { status: 403 });
+    const access = await verifyTaskAccess(currentUser, projectId, taskId);
+    if (!access.ok) {
+      return NextResponse.json({ error: access.error }, { status: access.status });
     }
 
     const task = await prisma.task.findUnique({
@@ -57,32 +58,11 @@ export async function GET(
       take: 50,
     });
 
-    let safeAiContext = task.aiContext as Record<string, any> | null;
-    let safeAuditLogs = auditLogs;
-
-    // Data sanitization: Prevent leakage of internal time estimates to CLIENTs
-    if (currentUser.role === "CLIENT") {
-      if (safeAiContext && typeof safeAiContext === "object") {
-        const { originalEstimate, timeSpent, ...restContext } = safeAiContext;
-        safeAiContext = restContext;
-      }
-
-      safeAuditLogs = auditLogs.map((log) => {
-        if (log.details && typeof log.details === "object") {
-          const details = { ...(log.details as Record<string, any>) };
-          if (details.changes && typeof details.changes === "object") {
-            const { originalEstimate, timeSpent, ...safeChanges } = details.changes;
-            details.changes = safeChanges;
-          }
-          return { ...log, details };
-        }
-        return log;
-      });
-    }
+    const safeTask = sanitizeTaskForRole(task, currentUser.role);
+    const safeAuditLogs = sanitizeAuditLogsForRole(auditLogs, currentUser.role);
 
     return NextResponse.json({
-      ...task,
-      aiContext: safeAiContext,
+      ...safeTask,
       auditLogs: safeAuditLogs,
     });
   } catch (error: any) {
@@ -103,9 +83,9 @@ export async function PATCH(
       return NextResponse.json({ error: "Необхідно авторизуватися для редагування задачі" }, { status: 401 });
     }
 
-    const hasAccess = await hasProjectAccess(currentUser.userId, projectId, currentUser.role);
-    if (!hasAccess) {
-      return NextResponse.json({ error: "У вас немає доступу до цієї задачі" }, { status: 403 });
+    const access = await verifyTaskAccess(currentUser, projectId, taskId);
+    if (!access.ok) {
+      return NextResponse.json({ error: access.error }, { status: access.status });
     }
 
     const body = await req.json();
@@ -115,6 +95,7 @@ export async function PATCH(
       where: { id: taskId },
       select: {
         id: true,
+        projectId: true,
         creatorId: true,
         columnId: true,
         assigneeId: true,
@@ -132,6 +113,19 @@ export async function PATCH(
 
     if (!existingTask) {
       return NextResponse.json({ error: "Задачу не знайдено" }, { status: 404 });
+    }
+
+    if (columnId !== undefined && columnId !== existingTask.columnId) {
+      const targetColumn = await prisma.column.findUnique({
+        where: { id: columnId },
+        select: { id: true, projectId: true },
+      });
+      if (!targetColumn || targetColumn.projectId !== existingTask.projectId) {
+        return NextResponse.json(
+          { error: "Цільова колонка не належить цьому проекту" },
+          { status: 400 }
+        );
+      }
     }
 
     // Protection for permanently closed tasks
@@ -477,7 +471,10 @@ export async function PATCH(
       take: 100,
     });
 
-    return NextResponse.json({ ...updated, auditLogs: latestAuditLogs });
+    const safeUpdated = sanitizeTaskForRole(updated, currentUser.role);
+    const safeAuditLogs = sanitizeAuditLogsForRole(latestAuditLogs, currentUser.role);
+
+    return NextResponse.json({ ...safeUpdated, auditLogs: safeAuditLogs });
   } catch (error: any) {
     console.error("PATCH task error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -497,6 +494,11 @@ export async function DELETE(
         { error: "Тільки адміністратор має право видаляти задачі" },
         { status: 403 }
       );
+    }
+
+    const access = await verifyTaskAccess(currentUser, projectId, taskId);
+    if (!access.ok) {
+      return NextResponse.json({ error: access.error }, { status: access.status });
     }
 
     await prisma.task.delete({ where: { id: taskId } });

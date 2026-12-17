@@ -46,11 +46,13 @@ export async function POST(req: Request) {
       resetUrl,
     });
 
+    const isDev = process.env.NODE_ENV !== "production";
+
     return NextResponse.json({
       success: true,
       message: "Інструкцію для відновлення пароля надіслано на вашу пошту.",
-      // Include direct link in response if SMTP is not configured yet (for easy local testing)
-      previewUrl: !isMailConfigured() ? resetUrl : undefined,
+      // Include direct link in response only in non-production when SMTP is not configured
+      previewUrl: isDev && !isMailConfigured() ? resetUrl : undefined,
     });
   } catch (error: any) {
     console.error("Forgot password error:", error);

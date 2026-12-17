@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useParams, useSearchParams } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { KanbanBoard } from "@/components/board/KanbanBoard";
 import { ColumnItem } from "@/components/board/ColumnCard";
 import { ProjectSidebar, JiraNavSection } from "@/components/jira/ProjectSidebar";
@@ -53,6 +55,9 @@ export function ProjectWorkspace({
   );
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(initialTaskId || urlTaskId || null);
+  const [mobileShowDetail, setMobileShowDetail] = useState(
+    Boolean(isDirectBrowseMode || initialTaskCode || initialTaskId || urlTaskId)
+  );
 
   // Modals
   const [isCreateIssueOpen, setIsCreateIssueOpen] = useState(false);
@@ -185,6 +190,7 @@ export function ProjectWorkspace({
     if (!task) return;
     setSelectedTaskId(task.id);
     setActiveSection("issues");
+    setMobileShowDetail(true);
 
     if (task.code && typeof window !== "undefined") {
       const canonicalPath = getCanonicalTaskPath(task.code);
@@ -290,7 +296,7 @@ export function ProjectWorkspace({
       />
 
       {/* Main Workspace: Left Sidebar + Center Workspace */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-hidden pb-16 md:pb-0">
         {/* 2. Left Project Sidebar */}
         <ProjectSidebar
           project={project}
@@ -305,37 +311,59 @@ export function ProjectWorkspace({
         {/* 3 & 4. Main Content Area */}
         {activeSection === "issues" ? (
           /* Classical 3-Panel Jira View: Middle Column (Issue List) + Right Column (Issue Detail) */
-          <div className="flex-1 flex overflow-hidden">
+          <div className="flex-1 flex overflow-hidden min-w-0">
             {/* Middle Column: Issue List */}
-            <IssueListPane
-              tasks={allTasks}
-              selectedTaskId={activeTask?.id || null}
-              onSelectTask={handleSelectTask}
-              onOpenCreateTask={() => setIsCreateIssueOpen(true)}
-              currentUserId={currentUser?.userId}
-            />
+            <div
+              className={`${
+                mobileShowDetail ? "hidden md:flex" : "flex"
+              } w-full md:w-auto h-full flex-shrink-0 overflow-hidden`}
+            >
+              <IssueListPane
+                tasks={allTasks}
+                selectedTaskId={activeTask?.id || null}
+                onSelectTask={handleSelectTask}
+                onOpenCreateTask={() => setIsCreateIssueOpen(true)}
+                currentUserId={currentUser?.userId}
+              />
+            </div>
 
             {/* Right Column: Issue Detail View */}
-            <IssueDetailPane
-              taskId={activeTask?.id || null}
-              projectId={activeTask?.projectId || projectId}
-              projectName={activeTask?.project?.name || project.name}
-              projectKey={activeTask?.project?.key || project.key}
-              columns={activeTask?.project?.columns || columns}
-              onTaskUpdated={fetchProjectData}
-              onTaskDeleted={async () => {
-                setSelectedTaskId(null);
-                if (typeof window !== "undefined") {
-                  window.history.pushState(
-                    null,
-                    "",
-                    `/projects/${projectId}?section=${activeSection}`
-                  );
-                }
-                await fetchProjectData();
-              }}
-              currentUser={currentUser}
-            />
+            <div
+              className={`${
+                mobileShowDetail ? "flex" : "hidden md:flex"
+              } flex-1 flex-col h-full min-w-0 overflow-hidden`}
+            >
+              <div className="md:hidden flex items-center gap-2 px-3 py-2 border-b border-border bg-card/80 flex-shrink-0">
+                <button
+                  onClick={() => setMobileShowDetail(false)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>{dict.pwa.backToList}</span>
+                </button>
+              </div>
+              <IssueDetailPane
+                taskId={activeTask?.id || null}
+                projectId={activeTask?.projectId || projectId}
+                projectName={activeTask?.project?.name || project.name}
+                projectKey={activeTask?.project?.key || project.key}
+                columns={activeTask?.project?.columns || columns}
+                onTaskUpdated={fetchProjectData}
+                onTaskDeleted={async () => {
+                  setSelectedTaskId(null);
+                  setMobileShowDetail(false);
+                  if (typeof window !== "undefined") {
+                    window.history.pushState(
+                      null,
+                      "",
+                      `/projects/${projectId}?section=${activeSection}`
+                    );
+                  }
+                  await fetchProjectData();
+                }}
+                currentUser={currentUser}
+              />
+            </div>
           </div>
         ) : activeSection === "board" ? (
           /* Kanban Board View */
@@ -469,6 +497,19 @@ export function ProjectWorkspace({
         onProjectDeleted={() => {
           window.location.href = "/";
         }}
+      />
+
+      <MobileBottomNav
+        mode="workspace"
+        userRole={currentUser?.role}
+        userName={currentUser?.name}
+        userEmail={currentUser?.email}
+        activeSection={activeSection}
+        onSelectSection={(sec) => handleSelectSection(sec)}
+        onCreateIssue={() => setIsCreateIssueOpen(true)}
+        currentProjectId={projectId}
+        projects={allProjects}
+        onOpenProjectSettings={() => setIsSettingsOpen(true)}
       />
     </div>
   );

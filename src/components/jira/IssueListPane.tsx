@@ -126,7 +126,7 @@ export const IssueListPane: React.FC<IssueListPaneProps> = ({
   }, [tasks, searchQuery, filterMode, currentUserId, selectedComponent, selectedLabel]);
 
   return (
-    <div className="w-80 md:w-96 flex flex-col border-r border-border bg-card/40 flex-shrink-0 select-none">
+    <div className="w-full md:w-80 lg:w-96 flex flex-col border-r border-border bg-card/40 flex-shrink-0 select-none">
       {/* Header */}
       <div className="p-3 border-b border-border/80 space-y-2">
         <div className="flex items-center justify-between">

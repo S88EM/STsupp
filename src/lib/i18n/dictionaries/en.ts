@@ -408,4 +408,18 @@ export const en: TranslationDictionary = {
     goToLogin: "Go to sign in page",
     registerBtn: "Create account",
   },
+  pwa: {
+    installTitle: "Install STsup",
+    installDesc: "Add to home screen for quick access",
+    installBtn: "Install",
+    dismiss: "Dismiss",
+    offlineTitle: "You are offline",
+    offlineDesc: "Changes and file downloads are unavailable until connection is restored",
+    backToList: "Back to issues",
+    menu: "Menu",
+    more: "More",
+    switchProject: "Switch project",
+    myTickets: "My tickets",
+    allTickets: "All tickets",
+  },
 };

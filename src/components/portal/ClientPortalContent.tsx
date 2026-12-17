@@ -15,6 +15,7 @@ import {
   isAwaitingClientResponse,
 } from "@/components/portal/types";
 import { PortalHeader } from "@/components/portal/PortalHeader";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { PortalHero } from "@/components/portal/PortalHero";
 import { PortalKpiCards } from "@/components/portal/PortalKpiCards";
 import { PortalFilters } from "@/components/portal/PortalFilters";
@@ -317,7 +318,7 @@ export function ClientPortalContent({
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-24 md:pb-8 space-y-6">
         {/* Hero Section */}
         <PortalHero
           userName={currentUser?.name}
@@ -379,6 +380,20 @@ export function ClientPortalContent({
         onClose={handleCloseDetailModal}
         onTicketUpdated={() => loadTickets(false)}
         currentUser={currentUser}
+      />
+
+      <MobileBottomNav
+        mode="portal"
+        userRole={currentUser?.role}
+        userName={currentUser?.name}
+        userEmail={currentUser?.email}
+        projects={projects}
+        scopeFilter={scopeFilter}
+        onScopeFilterChange={setScopeFilter}
+        selectedPortalProjectId={selectedProjectId}
+        onSelectPortalProject={setSelectedProjectId}
+        onCreateTicket={() => setIsCreateModalOpen(true)}
+        onLogout={handleLogout}
       />
     </div>
   );

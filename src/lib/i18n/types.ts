@@ -408,4 +408,18 @@ export interface TranslationDictionary {
     goToLogin: string;
     registerBtn: string;
   };
+  pwa: {
+    installTitle: string;
+    installDesc: string;
+    installBtn: string;
+    dismiss: string;
+    offlineTitle: string;
+    offlineDesc: string;
+    backToList: string;
+    menu: string;
+    more: string;
+    switchProject: string;
+    myTickets: string;
+    allTickets: string;
+  };
 }

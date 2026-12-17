@@ -82,7 +82,7 @@ export const ProjectSidebar: React.FC<ProjectSidebarProps> = ({
 
   return (
     <aside
-      className={`relative flex flex-col border-r border-border bg-card/70 backdrop-blur-sm select-none transition-all duration-200 z-20 ${
+      className={`hidden md:flex relative flex-col border-r border-border bg-card/70 backdrop-blur-sm select-none transition-all duration-200 z-20 ${
         isCollapsed ? "w-16" : "w-64"
       }`}
     >

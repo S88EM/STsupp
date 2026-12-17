@@ -408,4 +408,18 @@ export const uk: TranslationDictionary = {
     goToLogin: "Перейти до сторінки входу",
     registerBtn: "Зареєструватися",
   },
+  pwa: {
+    installTitle: "Встановити STsup",
+    installDesc: "Додайте на головний екран для швидкого доступу",
+    installBtn: "Встановити",
+    dismiss: "Закрити",
+    offlineTitle: "Немає підключення до мережі",
+    offlineDesc: "Зміни та завантаження файлів недоступні до відновлення з'єднання",
+    backToList: "До списку задач",
+    menu: "Меню",
+    more: "Ще",
+    switchProject: "Перемкнути проєкт",
+    myTickets: "Мої звернення",
+    allTickets: "Усі звернення",
+  },
 };

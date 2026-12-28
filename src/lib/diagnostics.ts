@@ -437,7 +437,7 @@ export function discoverLogSources(): LogSourceInfo[] {
 }
 
 export function getDiagnosticsSummary(): DiagnosticsSummary {
-  let appVersion = "0.4.14";
+  let appVersion = "0.4.15";
   try {
     const pkgPath = path.join(process.cwd(), "package.json");
     if (fs.existsSync(pkgPath)) {

@@ -14,6 +14,7 @@ const DISMISS_KEY = "stsup_pwa_install_dismissed";
 export const PwaRegistrar: React.FC = () => {
   const { dict } = useI18n();
   const [isOffline, setIsOffline] = useState(false);
+  const [offlineDismissed, setOfflineDismissed] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
 
@@ -29,10 +30,37 @@ export const PwaRegistrar: React.FC = () => {
         });
     }
 
-    // Track online/offline state
-    setIsOffline(!navigator.onLine);
-    const handleOnline = () => setIsOffline(false);
-    const handleOffline = () => setIsOffline(true);
+    // Track online/offline state with real server reachability check
+    // (navigator.onLine can report false in local/VPN networks even when STsup is reachable)
+    const verifyConnectivity = async () => {
+      if (navigator.onLine) {
+        setIsOffline(false);
+        setOfflineDismissed(false);
+        return;
+      }
+      try {
+        const res = await fetch(`/manifest.json?_ping=${Date.now()}`, {
+          method: "HEAD",
+          cache: "no-store",
+        });
+        if (res.ok) {
+          setIsOffline(false);
+          return;
+        }
+      } catch {
+        // Server truly unreachable
+      }
+      setIsOffline(true);
+    };
+
+    verifyConnectivity();
+    const handleOnline = () => {
+      setIsOffline(false);
+      setOfflineDismissed(false);
+    };
+    const handleOffline = () => {
+      verifyConnectivity();
+    };
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
 
@@ -88,16 +116,24 @@ export const PwaRegistrar: React.FC = () => {
 
   return (
     <>
-      {isOffline && (
+      {isOffline && !offlineDismissed && (
         <div
           role="status"
           className="fixed top-2 left-1/2 -translate-x-1/2 z-[100] max-w-[92vw] sm:max-w-md px-3.5 py-2 rounded-xl bg-amber-500/95 text-slate-950 shadow-xl border border-amber-300/60 flex items-center gap-2.5 text-xs backdrop-blur-md"
         >
           <WifiOff className="w-4 h-4 flex-shrink-0" />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="font-bold leading-tight">{dict.pwa.offlineTitle}</div>
             <div className="text-[11px] opacity-90 leading-tight">{dict.pwa.offlineDesc}</div>
           </div>
+          <button
+            type="button"
+            onClick={() => setOfflineDismissed(true)}
+            aria-label={dict.pwa.dismiss}
+            className="p-1 rounded-lg hover:bg-black/10 transition-colors cursor-pointer flex-shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 

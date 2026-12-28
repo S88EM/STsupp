@@ -9,6 +9,8 @@ interface ClientTicketAlertBannerProps {
   returningToSupport: boolean;
   sendingReply: boolean;
   onReturnToSupport: () => void;
+  showThirdPersonNotice?: boolean;
+  assigneeName?: string | null;
 }
 
 export const ClientTicketAlertBanner: React.FC<ClientTicketAlertBannerProps> = ({
@@ -16,6 +18,8 @@ export const ClientTicketAlertBanner: React.FC<ClientTicketAlertBannerProps> = (
   returningToSupport,
   sendingReply,
   onReturnToSupport,
+  showThirdPersonNotice = false,
+  assigneeName,
 }) => {
   const { dict } = useI18n();
 
@@ -29,10 +33,14 @@ export const ClientTicketAlertBanner: React.FC<ClientTicketAlertBannerProps> = (
         </div>
         <div>
           <div className="font-bold text-foreground">
-            {dict.portal.supportWaitingReply}
+            {showThirdPersonNotice
+              ? `${dict.portal.awaitingClientResponseTitle}${assigneeName ? `: ${assigneeName}` : ""}`
+              : dict.portal.supportWaitingReply}
           </div>
           <div className="text-muted-foreground text-[11px] leading-relaxed">
-            {dict.portal.supportWaitingReplyDesc}
+            {showThirdPersonNotice
+              ? dict.portal.awaitingClientResponseDesc
+              : dict.portal.supportWaitingReplyDesc}
           </div>
         </div>
       </div>

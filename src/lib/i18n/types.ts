@@ -255,6 +255,8 @@ export interface TranslationDictionary {
     waitingNotice: string;
     supportWaitingReply: string;
     supportWaitingReplyDesc: string;
+    awaitingClientResponseTitle: string;
+    awaitingClientResponseDesc: string;
     returning: string;
     returnToSupportBtn: string;
     searchPlaceholder: string;

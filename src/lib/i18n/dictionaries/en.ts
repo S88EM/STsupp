@@ -255,6 +255,8 @@ export const en: TranslationDictionary = {
     waitingNotice: "The support engineer is waiting for your reply or additional details",
     supportWaitingReply: "Support is waiting for your reply",
     supportWaitingReplyDesc: "Provide a comment with clarifications below or click the button to return the ticket to work",
+    awaitingClientResponseTitle: "Awaiting response from responsible person",
+    awaitingClientResponseDesc: "This ticket is awaiting clarification from the responsible person. You can add a comment or return it to support.",
     returning: "Returning...",
     returnToSupportBtn: "Return to Support",
     searchPlaceholder: "Search by title or ticket number (e.g. ST-101)...",

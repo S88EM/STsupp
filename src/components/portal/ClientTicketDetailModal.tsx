@@ -385,6 +385,12 @@ export const ClientTicketDetailModal: React.FC<ClientTicketDetailModalProps> = (
               returningToSupport={returningToSupport}
               sendingReply={sendingReply}
               onReturnToSupport={() => handleReturnToSupport(false)}
+              showThirdPersonNotice={
+                currentUser?.role === "ADMIN" ||
+                currentUser?.role === "ENGINEER" ||
+                !isAuthor
+              }
+              assigneeName={task?.assignee?.name}
             />
 
             {/* Title & Description */}
